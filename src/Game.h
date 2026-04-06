@@ -41,7 +41,9 @@ private:
 
     int screenWidth;
     int screenHeight;
+    float birdX;
     float birdY;
+    float cameraX;
     float birdVelocity;
     float birdRadius;
     int score;

@@ -5,6 +5,7 @@
 
 static const float Gravity = 1400.0f;
 static const float JumpVelocity = -420.0f;
+static const float BirdSpeed = 100.0f;
 static const float PipeSpeed = 220.0f;
 static const float PipeWidth = 70.0f;
 static const float PipeGap = 180.0f;
@@ -18,7 +19,9 @@ Game::Game()
     , state(State::Ready)
     , screenWidth(480)
     , screenHeight(640)
+    , birdX(0.0f)
     , birdY(0.0f)
+    , cameraX(0.0f)
     , birdVelocity(0.0f)
     , birdRadius(18.0f)
     , score(0)
@@ -62,12 +65,16 @@ bool Game::initSDL() {
 bool Game::init(const std::string& title, int width, int height) {
     screenWidth = width;
     screenHeight = height;
+    birdX = screenWidth * 0.27f;
     birdY = screenHeight * 0.4f;
+    cameraX = birdX - screenWidth * 0.27f;
     return initSDL();
 }
 
 void Game::reset() {
+    birdX = screenWidth * 0.27f;
     birdY = screenHeight * 0.4f;
+    cameraX = birdX - screenWidth * 0.27f;
     birdVelocity = 0.0f;
     score = 0;
     pipes.clear();
@@ -133,7 +140,7 @@ void Game::processInput() {
 
 void Game::spawnPipe() {
     Pipe pipe;
-    pipe.x = static_cast<float>(screenWidth) + PipeWidth;
+    pipe.x = cameraX + static_cast<float>(screenWidth) + PipeWidth;
     float minGapY = 100.0f;
     float maxGapY = screenHeight - GroundHeight - PipeGap - 80.0f;
     pipe.gapY = minGapY + static_cast<float>(std::rand()) / RAND_MAX * (maxGapY - minGapY);
@@ -142,7 +149,6 @@ void Game::spawnPipe() {
 }
 
 bool Game::checkCollision() const {
-    float birdX = screenWidth * 0.27f;
     if (birdY - birdRadius <= 0.0f || birdY + birdRadius >= screenHeight - GroundHeight) {
         return true;
     }
@@ -164,6 +170,8 @@ void Game::update(float deltaTime) {
     if (state == State::Playing) {
         birdVelocity += Gravity * deltaTime;
         birdY += birdVelocity * deltaTime;
+        birdX += BirdSpeed * deltaTime;
+        cameraX = birdX - screenWidth * 0.27f;
         spawnTimer += deltaTime;
 
         if (spawnTimer >= PipeSpawnInterval) {
@@ -173,7 +181,7 @@ void Game::update(float deltaTime) {
 
         for (auto& pipe : pipes) {
             pipe.x -= PipeSpeed * deltaTime;
-            if (!pipe.passed && pipe.x + PipeWidth < screenWidth * 0.27f) {
+            if (!pipe.passed && pipe.x + PipeWidth < birdX) {
                 pipe.passed = true;
                 score += 1;
             }
@@ -183,7 +191,7 @@ void Game::update(float deltaTime) {
             state = State::GameOver;
         }
 
-        if (!pipes.empty() && pipes.front().x + PipeWidth < 0.0f) {
+        if (!pipes.empty() && pipes.front().x + PipeWidth < cameraX) {
             pipes.erase(pipes.begin());
         }
     }
@@ -210,16 +218,15 @@ void Game::render() {
     // Pipes
     SDL_SetRenderDrawColor(renderer, 86, 163, 54, 255);
     for (const auto& pipe : pipes) {
-        SDL_Rect topRect = { static_cast<int>(pipe.x), 0, static_cast<int>(PipeWidth), static_cast<int>(pipe.gapY) };
-        SDL_Rect bottomRect = { static_cast<int>(pipe.x), static_cast<int>(pipe.gapY + PipeGap), static_cast<int>(PipeWidth), screenHeight - static_cast<int>(GroundHeight) - static_cast<int>(pipe.gapY + PipeGap) };
+        SDL_Rect topRect = { static_cast<int>(pipe.x - cameraX), 0, static_cast<int>(PipeWidth), static_cast<int>(pipe.gapY) };
+        SDL_Rect bottomRect = { static_cast<int>(pipe.x - cameraX), static_cast<int>(pipe.gapY + PipeGap), static_cast<int>(PipeWidth), screenHeight - static_cast<int>(GroundHeight) - static_cast<int>(pipe.gapY + PipeGap) };
         SDL_RenderFillRect(renderer, &topRect);
         SDL_RenderFillRect(renderer, &bottomRect);
     }
 
     // Bird
-    float birdX = screenWidth * 0.27f;
     SDL_SetRenderDrawColor(renderer, 255, 238, 88, 255);
-    SDL_FRect birdRect = { birdX - birdRadius, birdY - birdRadius, birdRadius * 2.0f, birdRadius * 2.0f };
+    SDL_FRect birdRect = { screenWidth * 0.27f - birdRadius, birdY - birdRadius, birdRadius * 2.0f, birdRadius * 2.0f };
     SDL_RenderFillRectF(renderer, &birdRect);
 
     // Score and text overlays
