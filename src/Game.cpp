@@ -15,6 +15,7 @@ static const float GroundHeight = 80.0f;
 Game::Game()
     : window(nullptr)
     , renderer(nullptr)
+    , birdTexture(nullptr)
     , running(false)
     , state(State::Ready)
     , screenWidth(480)
@@ -23,6 +24,8 @@ Game::Game()
     , birdY(0.0f)
     , cameraX(0.0f)
     , birdVelocity(0.0f)
+    , birdDirection(1.0f)
+    , birdAngle(0.0f)
     , birdRadius(18.0f)
     , score(0)
     , spawnTimer(0.0f) {
@@ -59,6 +62,16 @@ bool Game::initSDL() {
         return false;
     }
 
+    // Create bird texture
+    SDL_Surface* birdSurface = SDL_CreateRGBSurface(0, static_cast<int>(birdRadius * 2), static_cast<int>(birdRadius * 2), 32, 0, 0, 0, 0);
+    SDL_FillRect(birdSurface, nullptr, SDL_MapRGB(birdSurface->format, 255, 238, 88));
+    birdTexture = SDL_CreateTextureFromSurface(renderer, birdSurface);
+    SDL_FreeSurface(birdSurface);
+    if (!birdTexture) {
+        SDL_Log("SDL_CreateTextureFromSurface Error: %s", SDL_GetError());
+        return false;
+    }
+
     return true;
 }
 
@@ -76,6 +89,8 @@ void Game::reset() {
     birdY = screenHeight * 0.4f;
     cameraX = birdX - screenWidth * 0.27f;
     birdVelocity = 0.0f;
+    birdDirection = 1.0f;
+    birdAngle = 0.0f;
     score = 0;
     pipes.clear();
     spawnTimer = 0.0f;
@@ -134,6 +149,25 @@ void Game::processInput() {
             } else if (state == State::GameOver) {
                 reset();
             }
+
+            // Set direction based on touch side
+            if (event.type == SDL_MOUSEBUTTONDOWN) {
+                if (event.button.x < screenWidth / 2) {
+                    birdDirection = -1.0f;
+                    birdAngle = 180.0f;
+                } else {
+                    birdDirection = 1.0f;
+                    birdAngle = 0.0f;
+                }
+            } else if (event.type == SDL_FINGERDOWN) {
+                if (event.tfinger.x < 0.5f) {
+                    birdDirection = -1.0f;
+                    birdAngle = 180.0f;
+                } else {
+                    birdDirection = 1.0f;
+                    birdAngle = 0.0f;
+                }
+            }
         }
     }
 }
@@ -170,7 +204,7 @@ void Game::update(float deltaTime) {
     if (state == State::Playing) {
         birdVelocity += Gravity * deltaTime;
         birdY += birdVelocity * deltaTime;
-        birdX += BirdSpeed * deltaTime;
+        birdX += BirdSpeed * deltaTime * birdDirection;
         cameraX = birdX - screenWidth * 0.27f;
         spawnTimer += deltaTime;
 
@@ -225,9 +259,8 @@ void Game::render() {
     }
 
     // Bird
-    SDL_SetRenderDrawColor(renderer, 255, 238, 88, 255);
-    SDL_FRect birdRect = { screenWidth * 0.27f - birdRadius, birdY - birdRadius, birdRadius * 2.0f, birdRadius * 2.0f };
-    SDL_RenderFillRectF(renderer, &birdRect);
+    SDL_Rect birdRect = { static_cast<int>(screenWidth * 0.27f - birdRadius), static_cast<int>(birdY - birdRadius), static_cast<int>(birdRadius * 2), static_cast<int>(birdRadius * 2) };
+    SDL_RenderCopyEx(renderer, birdTexture, nullptr, &birdRect, birdAngle, nullptr, SDL_FLIP_NONE);
 
     // Score and text overlays
     SDL_SetRenderDrawColor(renderer, 255, 255, 255, 255);
@@ -250,6 +283,10 @@ void Game::render() {
 }
 
 void Game::cleanup() {
+    if (birdTexture) {
+        SDL_DestroyTexture(birdTexture);
+        birdTexture = nullptr;
+    }
     if (renderer) {
         SDL_DestroyRenderer(renderer);
         renderer = nullptr;

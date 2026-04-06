@@ -36,6 +36,7 @@ private:
 
     SDL_Window* window;
     SDL_Renderer* renderer;
+    SDL_Texture* birdTexture;
     bool running;
     State state;
 
@@ -45,6 +46,8 @@ private:
     float birdY;
     float cameraX;
     float birdVelocity;
+    float birdDirection;
+    float birdAngle;
     float birdRadius;
     int score;
     float spawnTimer;
